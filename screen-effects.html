@@ -265,7 +265,7 @@ function explode(name, volume, strength) {
 function boom(strength) {
   // short pause so one hit only counts once
   if (!joltOn || (impact && performance.now() - impact.at < 2000)) return;
-  const [name, volume] = strength > 28 ? ['hard', 1] : strength > 18 ? ['medium', 0.75] : ['soft', 0.5];
+  const [name, volume] = strength > 28 ? ['hard', 1] : strength > 20 ? ['medium', 0.75] : strength > 15 ? ['soft', 0.6] : ['metal', 0.7];
   explode(name, volume, strength);
 }
 
@@ -495,7 +495,7 @@ function show(name) {
     if (name === 'equip' || name === 'warp') play(name, true, 0.9);
     if (name === 'laser') play('laser', true, 2.5);
     if (name === 'release') play('release', false, 0.9);
-    if (name === 'infected') { play('infected', false, 1.5); play('metal', false, 0, 2.2, gain); }
+    if (name === 'infected') { play('infected', false, 1.5); }
   }
   if (name === 'camera') openCamera(session);
   const loop = () => {
@@ -549,7 +549,25 @@ $('jolt').onclick = e => {
   e.target.textContent = joltOn ? 'Jolt: on' : 'Jolt: off';
   e.target.classList.toggle('off', !joltOn);
 };
-$('boomBtn').onclick = () => explode(['soft', 'medium', 'hard'][Math.floor(R() * 3)], 0.8, 0);
+$('boomBtn').onclick = () => explode(['metal', 'soft', 'medium', 'hard'][Math.floor(R() * 4)], 0.8, 0);
+// keyboard: one key per screen, in the same order as the tiles
+const KEYS = '1234567890qwerty';
+const EXTRA = {z: 'screech', x: 'screechBig', c: 'blast', v: 'hum'};
+const tiles = [...$('grid').children];
+tiles.forEach((b, i) => { if (KEYS[i]) b.textContent += ` [${KEYS[i].toUpperCase()}]`; });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), i = k.length === 1 ? KEYS.indexOf(k) : -1;
+  if (![' ', 'enter', 'backspace', 'escape', 'j'].includes(k) && i < 0 && !EXTRA[k]) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === ' ') $('boomBtn').click();
+  else if (k === 'j') $('jolt').click();
+  else if (i >= 0) tiles[i].click();
+  else if (EXTRA[k]) show(EXTRA[k]);
+  else stop();
+});
+
 stage.onclick = () => {
   if (!['deaf', 'white', 'speaker', 'giant'].includes(mode)) return stop();
   taps++;
