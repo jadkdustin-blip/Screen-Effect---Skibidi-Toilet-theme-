@@ -26,11 +26,17 @@ h1{font-size:2rem}
 #grid button{min-height:96px;border:0;border-radius:18px;display:flex;align-items:flex-end;text-shadow:0 1px 4px #000}
 #grid button:first-child{grid-column:1/-1;min-height:150px;font-size:2rem;background:linear-gradient(100deg,#fff 20%,#f00 85%)}
 #grid button:active{transform:scale(.97)}
+header{flex-wrap:wrap}
+.top{display:flex;gap:8px;flex-wrap:wrap}
+#jolt,#boomBtn{padding:10px 14px;font-size:.8rem;border-radius:99px}
+#jolt{background:#15803d}
+#jolt.off{background:#4b4b5a}
+#boomBtn{background:#c2410c}
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Screen Effects</h1><button id="load">Load THX audio</button></header>
+  <header><h1>Screen Effects</h1><div class="top"><button id="load">Load THX audio</button><button id="jolt">Jolt: on</button><button id="boomBtn">Crash</button></div></header>
   <p>Tap the screen to exit. Some effects flash, so skip them if you have photosensitive epilepsy.</p>
   <input id="file" type="file" accept="audio/*" hidden>
   <div id="grid"></div>
@@ -225,7 +231,7 @@ function beatSound(freq, volume) {
 }
 
 const clips = {}, maps = {};
-let impact = null, heard = false;
+let impact = null, heard = false, joltOn = true;
 const level = (name, t) => maps[name] ? maps[name][Math.floor(t % clips[name].duration / 0.05)] || 0 : 0;
 
 function play(name, loop, volume, delay = 0, out) {
@@ -247,16 +253,20 @@ function sparkles(t, w, h, color) {
   });
 }
 
-// harder hit, louder explosion (strength is extra acceleration in m/s2)
-function boom(strength) {
-  // short pause so one hit only counts once
-  if (impact && performance.now() - impact.at < 2000) return;
-  const [name, volume] = strength > 28 ? ['hard', 1] : strength > 18 ? ['medium', 0.75] : ['soft', 0.5];
+function explode(name, volume, strength) {
   show('crash');
   impact = {at: performance.now(), name, strength};
   if (!ac) return;
   play(name, false, volume);
   timer = setTimeout(stop, Math.min(8, clips[name] ? clips[name].duration : 2.5) * 1000);
+}
+
+// harder hit, louder explosion (strength is extra acceleration in m/s2)
+function boom(strength) {
+  // short pause so one hit only counts once
+  if (!joltOn || (impact && performance.now() - impact.at < 2000)) return;
+  const [name, volume] = strength > 28 ? ['hard', 1] : strength > 18 ? ['medium', 0.75] : ['soft', 0.5];
+  explode(name, volume, strength);
 }
 
 let lastAccel = null;
@@ -325,7 +335,7 @@ const draw = {
     fill('#08080a');
     if (age < 2.5) disc(w / 2, h / 2, Math.hypot(w, h) * clamp(age * 2), `rgba(255,190,60,${clamp(1.6 - age)})`, 'rgba(200,40,0,0)', 0, 0);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '600 18px system-ui';
-    if (impact) g.fillText(`Impact ${Math.round(impact.strength)} m/s² (${impact.name})`, w / 2, h / 2);
+    if (impact && impact.strength) g.fillText(`Impact ${Math.round(impact.strength)} m/s² (${impact.name})`, w / 2, h / 2);
   },
   blind() {
     const k = Math.round(255 * (1 - redness()));
@@ -534,6 +544,12 @@ const LOOKS = {"equip": "#0369a1", "laser": "#b91c1c", "infected": "#a16207", "r
 });
 
 let taps = 0, tapTimer;
+$('jolt').onclick = e => {
+  joltOn = !joltOn;
+  e.target.textContent = joltOn ? 'Jolt: on' : 'Jolt: off';
+  e.target.classList.toggle('off', !joltOn);
+};
+$('boomBtn').onclick = () => explode(['soft', 'medium', 'hard'][Math.floor(R() * 3)], 0.8, 0);
 stage.onclick = () => {
   if (!['deaf', 'white', 'speaker', 'giant'].includes(mode)) return stop();
   taps++;
