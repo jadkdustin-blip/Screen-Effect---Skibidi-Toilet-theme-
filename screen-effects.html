@@ -232,7 +232,10 @@ function play(name, loop, volume, delay = 0, out) {
   const b = clips[name];
   if (!b) return;
   const src = add(ac.createBufferSource(), out || bus(volume));
-  src.buffer = b; src.loop = loop; src.start(ac.currentTime + delay);
+  src.buffer = b; src.loop = loop; const d = b.getChannelData(0);
+  let first = 0;
+  while (first < d.length - 1 && Math.abs(d[first]) < 0.03) first++;
+  src.start(ac.currentTime + delay, loop ? 0 : first / b.sampleRate);
 }
 
 function sparkles(t, w, h, color) {
@@ -246,9 +249,9 @@ function sparkles(t, w, h, color) {
 
 // harder hit, louder explosion (strength is extra acceleration in m/s2)
 function boom(strength) {
-  // no retrigger while a blast plays (its own vibration could set it off)
-  if (mode === 'crash' || (impact && performance.now() - impact.at < 2500)) return;
-  const [name, volume] = strength > 22 ? ['hard', 1] : strength > 11 ? ['medium', 0.75] : ['soft', 0.5];
+  // short pause so one hit only counts once
+  if (impact && performance.now() - impact.at < 2000) return;
+  const [name, volume] = strength > 28 ? ['hard', 1] : strength > 18 ? ['medium', 0.75] : ['soft', 0.5];
   show('crash');
   impact = {at: performance.now(), name, strength};
   if (!ac) return;
@@ -268,8 +271,8 @@ function onMotion(e) {
     lastAccel = [a.x, a.y, a.z];
   }
   if (line && line.x !== null) strength = Math.max(strength, Math.hypot(line.x, line.y, line.z));
-  if (spin && spin.alpha !== null) strength = Math.max(strength, Math.hypot(spin.alpha, spin.beta, spin.gamma) / 30);
-  if (strength > 4 && !document.hidden) boom(strength);
+  if (spin && spin.alpha !== null) strength = Math.max(strength, Math.hypot(spin.alpha, spin.beta, spin.gamma) / 50);
+  if (strength > 11 && !document.hidden) boom(strength);
 }
 
 // unlock sound (and the sensor, where the browser asks) on the first touch
